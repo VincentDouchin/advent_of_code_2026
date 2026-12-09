@@ -79,15 +79,13 @@ const addExtraNodes = (coords: Coord[]) => {
 	return coords
 }
 
-
-
 const findCoords = (path: Coord[], target: string, coords: Coord[], memo: Record<string, [number, number]>, dead: Set<string>): [number, number] | undefined => {
-	console.log(path, target)
+	if (dead.has(target)) {
+		return
+	}
 	if (memo[target]) {
 		return memo[target]
 	}
-	if (dead.has(target)) return // already resolving this up the stack
-	dead.add(target)
 	const nodes = coords.filter(x => x.name === target && !path.includes(x))
 
 	while (nodes.length > 0) {
@@ -118,7 +116,10 @@ const findCoords = (path: Coord[], target: string, coords: Coord[], memo: Record
 
 
 	}
-	dead.delete(target)
+	if (!memo[target]) {
+		console.log(target)
+		dead.add(target)
+	}
 	return memo[target]
 
 }
@@ -131,11 +132,40 @@ export function part1(input: string) {
 	return findCoords([], "SHOVEL", coords, memo, dead)
 
 }
-export function part2(input: string) {
-	const memo = {}
-	const dead = new Set<string>()
-	const coords = addExtraNodes(parseCoords(input))
-	return findCoords([], "X", coords, memo, dead)
 
+import { Arith, init } from 'z3-solver'
 
+export async function part2(input: string) {
+	let coords = parseCoords(input)
+	await init()
+	const { Context } = await init()
+	const { Solver, Real } = Context('main')
+	const vars = new Map<string, { x: Arith, y: Arith }>()
+	const v = (name: string) => {
+		if (!vars.has(name)) {
+			vars.set(name, { x: Real.const(name + '_x'), y: Real.const(name + '_y') })
+		}
+		return vars.get(name)!
+	}
+	const solver = new Solver()
+	for (const coord of coords) {
+		if (coord.type === 'at') {
+			solver.add(v(coord.name).x.eq(coord.x), v(coord.name).y.eq(coord.y))
+		}
+		if (coord.type === 'between') {
+			solver.add(v(coord.name).x.eq((v(coord.a).x.add(v(coord.b).x)).div(2)))
+			solver.add(v(coord.name).y.eq((v(coord.a).y.add(v(coord.b).y)).div(2)))
+		}
+		if (coord.type === 'from') {
+			solver.add(v(coord.name).x.eq(v(coord.from).x.add(coord.x)))
+			solver.add(v(coord.name).y.eq(v(coord.from).y.add(coord.y)))
+		}
+	}
+	if ((await solver.check()) !== 'sat') return undefined
+	const model = solver.model()
+	const X = v('X')
+	const ex = model.eval(X.x)
+	const ey = model.eval(X.y)
+	return [Math.floor(Number(ex)), Math.floor(Number(ey))]
 }
+

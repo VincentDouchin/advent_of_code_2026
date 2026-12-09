@@ -6,6 +6,6 @@ const { part1, part2 } = await import(`./day${day}/day${day}.ts`);
 
 for (const [name, fn] of [["Part 1", part1], ["Part 2", part2]] as const) {
   const start = performance.now();
-  const result = fn?.(input);
+  const result = await fn?.(input);
   console.log(`${name}: ${result} (${(performance.now() - start).toFixed(1)}ms)`);
 }

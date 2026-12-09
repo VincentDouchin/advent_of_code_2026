@@ -24,5 +24,8 @@
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "z3-solver": "^5.5.0"
   }
 }
